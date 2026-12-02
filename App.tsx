@@ -1,6 +1,4 @@
 import React, { useEffect, useMemo, useState } from "react";
-pbpaste > ~/Desktop/ABKAMARA-BUILDER/src/App.tsx && wc -c ~/Desktop/ABKAMARA-BUILDER/src/App.tsx { useEffect, useMemo, useState } from "react";
-import {
   Activity, AlertTriangle, ArrowDown, ArrowUp, ArrowUpRight, Bot, Box, Briefcase,
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Cloud, Code2, CreditCard,
   Database, Download, ExternalLink, Eye, FileCode2, GitBranch, Globe, HardDrive,
