@@ -174,7 +174,6 @@ function Workspace({ user, orgId, orgName }: { user: any; orgId: string; orgName
               <div className="text-2xl font-bold text-white mt-1">{aiMeta ? aiMeta.provider : "Multi-Model"}</div>
               <div className="text-[11px] text-cyan-400 mt-1">{aiMeta ? `${aiMeta.model} • ${aiMeta.latencyMs}ms` : "Gemini • Groq • OpenRouter"}</div>
             </div>
-            <div className="p-4 rounded-xl bg-[#0D1324] border border-slate-800/80">
               {aiLoading ? "Testing..." : "Test AI Gateway"}
             </button>
             <button onClick={() => setShowModal(true)} className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5">
@@ -295,6 +294,37 @@ function Workspace({ user, orgId, orgName }: { user: any; orgId: string; orgName
         </div>
       </main>
 
-      {showModal && (
+            {showModal && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
           <form onSubmit={handleCreate} className="w-full max-w-md rounded-xl bg-[#0D1324] border border-slate-800 p-6 space-y-4">
+            <h3 className="text-sm font-semibold text-white">Provision Isolated Application</h3>
+            <div>
+              <label className="block text-xs text-slate-300 mb-1">Application Name</label>
+              <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g., ABKAMARA NEXUS" className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-300 mb-1">Target Domain (Optional)</label>
+              <input value={newDomain} onChange={(e) => setNewDomain(e.target.value)} placeholder="e.g., ://yourdomain.com" className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowModal(false)} className="px-3 py-1.5 rounded-lg text-xs text-slate-400">Cancel</button>
+              <button type="submit" className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white">Provision Project</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ClerkBoundApp() {
+  const { user } = useUser();
+  const { organization } = useOrganization();
+  return <Workspace user={user} orgId={organization?.id || user?.id || "abkamara-root"} orgName={organization?.name || "ABKAMARA Enterprise"} />;
+}
+
+export default function App() {
+  if (import.meta.env.VITE_CLERK_PUBLISHABLE_KEY) return <ClerkBoundApp />;
+  return <Workspace user={null} orgId="abkamara-root" orgName="ABKAMARA Enterprise" />;
+}
+
