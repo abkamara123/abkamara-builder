@@ -175,3 +175,126 @@ function Workspace({ user, orgId, orgName }: { user: any; orgId: string; orgName
               <div className="text-[11px] text-cyan-400 mt-1">{aiMeta ? `${aiMeta.model} • ${aiMeta.latencyMs}ms` : "Gemini • Groq • OpenRouter"}</div>
             </div>
             <div className="p-4 rounded-xl bg-[#0D1324] border border-slate-800/80">
+              {aiLoading ? "Testing..." : "Test AI Gateway"}
+            </button>
+            <button onClick={() => setShowModal(true)} className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5">
+              <Plus className="w-3.5 h-3.5" />Create project
+            </button>
+            {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ? (
+              <>
+                <SignedOut>
+                  <SignInButton mode="modal">
+                    <button className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Sign in (Clerk)</button>
+                  </SignInButton>
+                </SignedOut>
+                <SignedIn><UserButton afterSignOutUrl="/" /></SignedIn>
+              </>
+            ) : null}
+          </div>
+        </header>
+
+        <div className="p-6 space-y-6 overflow-y-auto">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="p-4 rounded-xl bg-[#0D1324] border border-slate-800/80">
+              <div className="text-xs text-slate-400">Managed Applications</div>
+              <div className="text-2xl font-bold text-white mt-1">{projects.length}</div>
+              <div className="text-[11px] text-emerald-400 mt-1">Zero cross-tenant blast radius</div>
+            </div>
+            <div className="p-4 rounded-xl bg-[#0D1324] border border-slate-800/80">
+              <div className="text-xs text-slate-400">Active AI Gateway</div>
+              <div className="text-2xl font-bold text-white mt-1">{aiMeta ? aiMeta.provider : "Multi-Model"}</div>
+              <div className="text-[11px] text-cyan-400 mt-1">{aiMeta ? `${aiMeta.model} • ${aiMeta.latencyMs}ms` : "Gemini • Groq • OpenRouter"}</div>
+            </div>
+            <div className="p-4 rounded-xl bg-[#0D1324] border border-slate-800/80">
+              <div className="text-xs text-slate-400">Control Plane Sync</div>
+              <div className="text-2xl font-bold text-white mt-1">{convexUrl ? "Convex Live" : "Local Fallback"}</div>
+              <div className="text-[11px] text-indigo-400 mt-1">abkamara-builder-control</div>
+            </div>
+            <div className="p-4 rounded-xl bg-[#0D1324] border border-slate-800/80">
+              <div className="text-xs text-slate-400">Platform Readiness</div>
+              <div className="text-2xl font-bold text-white mt-1">{[authReady, gatewayVerified, convexUrl].filter(Boolean).length} / 3 Ready</div>
+              <div className="text-[11px] text-slate-400 mt-1">{allGreen ? "All production checks verified" : "Verify Clerk & AI Gateway"}</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 p-5 rounded-xl bg-[#0D1324] border border-slate-800/80 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-white flex items-center gap-2"><Sparkles className="w-4 h-4 text-cyan-400" />Provider-Independent AI Studio (`/api/ai`)</h2>
+                  <p className="text-xs text-slate-400">Routes across Google AI Studio, Groq, and OpenRouter without lock-in</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <select value={taskType} onChange={(e) => setTaskType(e.target.value as any)} className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                    <option value="architecture">Task: Architecture</option>
+                    <option value="coding">Task: Coding</option>
+                    <option value="security">Task: Security</option>
+                    <option value="fast">Task: Fast Agent</option>
+                  </select>
+                  <select value={provider} onChange={(e) => setProvider(e.target.value as any)} className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                    <option value="auto">Provider: Auto Failover</option>
+                    <option value="gemini">Google AI Studio (Gemini)</option>
+                    <option value="groq">Groq (Llama 3.3 70B)</option>
+                    <option value="openrouter">OpenRouter (Claude / Multi)</option>
+                  </select>
+                </div>
+              </div>
+              <textarea rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)} className="w-full rounded-lg bg-slate-950 border border-slate-800 p-3 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+              <div className="flex items-center justify-between">
+                <div className="text-[11px] text-slate-400">{aiMeta ? <span className="text-emerald-400">Last run: {aiMeta.provider} ({aiMeta.model}) • {aiMeta.tokensUsed} tokens • ${aiMeta.estimatedCostUsd} • {aiMeta.latencyMs}ms</span> : "Encrypted edge secrets active"}</div>
+                <button onClick={() => runGateway(false)} disabled={aiLoading || !prompt.trim()} className="px-4 py-2 rounded-lg text-xs font-semibold bg-gradient-to-r from-indigo-600 to-cyan-600 text-white flex items-center gap-1.5 disabled:opacity-50">
+                  <Send className="w-3.5 h-3.5" />{aiLoading ? "Generating..." : "Run Live AI Build"}
+                </button>
+              </div>
+              {aiError && <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">{aiError}</div>}
+              {aiOutput && <pre className="p-4 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 whitespace-pre-wrap max-h-80 overflow-y-auto font-mono">{aiOutput}</pre>}
+            </div>
+
+            <div className="p-5 rounded-xl bg-[#0D1324] border border-slate-800/80 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-white">Platform readiness</h2>
+                <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${allGreen ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" : "bg-amber-500/15 text-amber-300 border border-amber-500/30"}`}>{allGreen ? "Production Verified" : "Action Ready"}</span>
+              </div>
+              <div className="space-y-3">
+                <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-medium text-white flex items-center gap-2"><span className={`w-2 h-2 rounded-full ${authReady ? "bg-emerald-400" : "bg-amber-400"}`} />Authentication</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">{authReady ? `Signed in as ${user?.primaryEmailAddress?.emailAddress || user?.fullName || "Admin"}` : "Click Sign in (Clerk) at top-right"}</div>
+                  </div>
+                  <span className={`text-[10px] px-2 py-0.5 rounded ${authReady ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-300"}`}>{authReady ? "Verified" : "Sign In"}</span>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-medium text-white flex items-center gap-2"><span className={`w-2 h-2 rounded-full ${gatewayVerified ? "bg-emerald-400" : "bg-amber-400"}`} />Model gateway</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">{gatewayVerified ? `Connected via ${aiMeta?.provider} (${aiMeta?.model})` : "Run live ping to verify Gemini / Groq"}</div>
+                  </div>
+                  <button onClick={() => runGateway(true)} disabled={aiLoading} className={`text-[10px] px-2 py-0.5 rounded font-medium ${gatewayVerified ? "bg-emerald-500/10 text-emerald-400" : "bg-indigo-600 text-white"}`}>{gatewayVerified ? "Verified" : "Run Test"}</button>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-medium text-white flex items-center gap-2"><span className={`w-2 h-2 rounded-full ${convexUrl ? "bg-emerald-400" : "bg-amber-400"}`} />Isolated execution</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">{convexUrl ? "Control Plane on Convex; apps use D1" : "Connect VITE_CONVEX_URL"}</div>
+                  </div>
+                  <span className={`text-[10px] px-2 py-0.5 rounded ${convexUrl ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-300"}`}>{convexUrl ? "Isolated" : "Pending"}</span>
+                </div>
+              </div>
+              <div className="pt-2 border-t border-slate-800/80 space-y-2">
+                <div className="text-xs font-semibold text-slate-300">Active Portfolio Registry</div>
+                {projects.map((p) => (
+                  <div key={p._id} className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-medium text-white">{p.name}</div>
+                      <div className="text-[11px] text-slate-400">{p.domain}</div>
+                    </div>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400">{p.status}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {showModal && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+          <form onSubmit={handleCreate} className="w-full max-w-md rounded-xl bg-[#0D1324] border border-slate-800 p-6 space-y-4">
