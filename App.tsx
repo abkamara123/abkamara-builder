@@ -169,34 +169,7 @@ function Workspace({ user, orgId, orgName }: { user: any; orgId: string; orgName
               <div className="text-2xl font-bold text-white mt-1">{projects.length}</div>
               <div className="text-[11px] text-emerald-400 mt-1">Zero cross-tenant blast radius</div>
             </div>
-            <button onClick={() => runGateway(true)} disabled={aiLoading} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 flex items-center gap-1.5">
-              <RefreshCw className={`w-3.5 h-3.5 ${aiLoading ? "animate-spin" : ""}`} />
-              {aiLoading ? "Testing..." : "Test AI Gateway"}
-            </button>
-
-            <button onClick={() => setShowModal(true)} className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5">
-              <Plus className="w-3.5 h-3.5" />Create project
-            </button>
-            {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ? (
-              <>
-                <SignedOut>
-                  <SignInButton mode="modal">
-                    <button className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Sign in (Clerk)</button>
-                  </SignInButton>
-                </SignedOut>
-                <SignedIn><UserButton afterSignOutUrl="/" /></SignedIn>
-              </>
-            ) : null}
-          </div>
-        </header>
-
-        <div className="p-6 space-y-6 overflow-y-auto">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl bg-[#0D1324] border border-slate-800/80">
-              <div className="text-xs text-slate-400">Managed Applications</div>
-              <div className="text-2xl font-bold text-white mt-1">{projects.length}</div>
-              <div className="text-[11px] text-emerald-400 mt-1">Zero cross-tenant blast radius</div>
-            </div>
+            
             <div className="p-4 rounded-xl bg-[#0D1324] border border-slate-800/80">
               <div className="text-xs text-slate-400">Active AI Gateway</div>
               <div className="text-2xl font-bold text-white mt-1">{aiMeta ? aiMeta.provider : "Multi-Model"}</div>
