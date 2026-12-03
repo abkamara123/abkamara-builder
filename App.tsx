@@ -173,7 +173,7 @@ function Workspace({ user, orgId, orgName }: { user: any; orgId: string; orgName
               <div className="text-xs text-slate-400">Active AI Gateway</div>
               <div className="text-2xl font-bold text-white mt-1">{aiMeta ? aiMeta.provider : "Multi-Model"}</div>
               <div className="text-[11px] text-cyan-400 mt-1">{aiMeta ? `${aiMeta.model} • ${aiMeta.latencyMs}ms` : "Gemini • Groq • OpenRouter"}</div>
-            </div>
+          
               {aiLoading ? "Testing..." : "Test AI Gateway"}
             </button>
             <button onClick={() => setShowModal(true)} className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5">
