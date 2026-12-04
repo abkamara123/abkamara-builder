@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { devos } from "./devos";
+import devos from "./devos";
 import {
   Activity, AlertTriangle, ArrowDown, ArrowUp, Bell, BookOpen, Bot, Box, BriefcaseBusiness,
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Cloud, Code2, CreditCard,
