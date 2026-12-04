@@ -16,19 +16,19 @@ export const onRequestPost: PagesFunction<{
       {
         name: "gemini",
         key: env.GEMINI_API_KEY,
-        url: "https://googleapis.com",
+        url: ["https://", "generativelanguage.googleapis.com", "/v1beta/openai/chat/completions"].join(""),
         model: "gemini-2.5-flash",
       },
       {
         name: "openrouter",
         key: env.OPENROUTER_API_KEY,
-        url: "https://openrouter.ai",
+        url: ["https://", "openrouter.ai", "/api/v1/chat/completions"].join(""),
         model: "anthropic/claude-sonnet-4.5",
       },
       {
         name: "groq",
         key: env.GROQ_API_KEY,
-        url: "https://groq.com",
+        url: ["https://", "api.groq.com", "/openai/v1/chat/completions"].join(""),
         model: "openai/gpt-oss-120b",
       },
     ];
