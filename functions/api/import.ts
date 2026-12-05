@@ -68,22 +68,39 @@ ${extractedSource.slice(0, 60000)}`;
 
     const providers = [
       {
-        name: "gemini",
+        name: "gemini-3-flash",
         key: env.GEMINI_API_KEY,
         url: ["https://", "generativelanguage.", "googleapis.com", "/v1beta/openai/chat/completions"].join(""),
-        model: "gemini-2.5-flash",
+        model: "gemini-3-flash-preview",
+        maxTokens: 8192,
+      },
+      {
+        name: "gemini-2.5-pro",
+        key: env.GEMINI_API_KEY,
+        url: ["https://", "generativelanguage.", "googleapis.com", "/v1beta/openai/chat/completions"].join(""),
+        model: "gemini-2.5-pro",
+        maxTokens: 8192,
       },
       {
         name: "openrouter",
         key: env.OPENROUTER_API_KEY,
         url: ["https://", "openrouter.ai", "/api/v1/chat/completions"].join(""),
-        model: "anthropic/claude-sonnet-4.5",
+        model: "deepseek/deepseek-chat",
+        maxTokens: 4096,
       },
       {
         name: "groq",
         key: env.GROQ_API_KEY,
         url: ["https://", "api.", "groq.com", "/openai/v1/chat/completions"].join(""),
-        model: "llama-3.3-70b-versatile",
+        model: "openai/gpt-oss-120b",
+        maxTokens: 4096,
+      },
+      {
+        name: "groq-fast",
+        key: env.GROQ_API_KEY,
+        url: ["https://", "api.", "groq.com", "/openai/v1/chat/completions"].join(""),
+        model: "llama-3.1-8b-instant",
+        maxTokens: 4096,
       },
     ];
 
@@ -96,7 +113,7 @@ ${extractedSource.slice(0, 60000)}`;
       const res = await fetch(p.url, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
-        body: JSON.stringify({ model: p.model, messages: [{ role: "user", content: prompt }], max_tokens: 8192 }),
+        body: JSON.stringify({ model: p.model, messages: [{ role: "user", content: prompt }], max_tokens: p.maxTokens }),
       });
       if (!res.ok) {
         const errText = await res.text();
