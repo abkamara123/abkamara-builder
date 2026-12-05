@@ -33,7 +33,7 @@ export const onRequestPost: PagesFunction<{
     } else if (mode === "github") {
       if (!githubRepo?.trim()) return Response.json({ error: "GitHub owner/repo is required." }, { status: 400 });
       const cleanRepo = githubRepo.replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/, "").trim();
-      const ghBase = ["https://", "github.com"].join("");
+      const ghBase = ["https://", "api.", "github.com"].join("");
       const headers: Record<string, string> = { "User-Agent": "ABKAMARA-Migration-Bot/1.0", Accept: "application/vnd.github+json" };
       if (env.GITHUB_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_TOKEN}`;
 
@@ -70,7 +70,7 @@ ${extractedSource.slice(0, 60000)}`;
       {
         name: "gemini",
         key: env.GEMINI_API_KEY,
-        url: ["https://", "googleapis.com", "/v1beta/openai/chat/completions"].join(""),
+        url: ["https://", "generativelanguage.", "googleapis.com", "/v1beta/openai/chat/completions"].join(""),
         model: "gemini-2.5-flash",
       },
       {
@@ -82,19 +82,27 @@ ${extractedSource.slice(0, 60000)}`;
       {
         name: "groq",
         key: env.GROQ_API_KEY,
-        url: ["https://", "groq.com", "/openai/v1/chat/completions"].join(""),
-        model: "openai/gpt-oss-120b",
+        url: ["https://", "api.", "groq.com", "/openai/v1/chat/completions"].join(""),
+        model: "llama-3.3-70b-versatile",
       },
     ];
 
+    const errors: string[] = [];
     for (const p of providers) {
-      if (!p.key) continue;
+      if (!p.key) {
+        errors.push(`${p.name}: missing API key`);
+        continue;
+      }
       const res = await fetch(p.url, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
-        body: JSON.stringify({ model: p.model, messages: [{ role: "user", content: prompt }], max_tokens: 16384 }),
+        body: JSON.stringify({ model: p.model, messages: [{ role: "user", content: prompt }], max_tokens: 8192 }),
       });
-      if (!res.ok) continue;
+      if (!res.ok) {
+        const errText = await res.text();
+        errors.push(`${p.name} (${res.status}): ${errText.slice(0, 120)}`);
+        continue;
+      }
       const data: any = await res.json();
       let code = data?.choices?.[0]?.message?.content || "";
       code = code.replace(/^```[a-z]*\n?/i, "").replace(/```$/i, "").trim();
@@ -103,7 +111,7 @@ ${extractedSource.slice(0, 60000)}`;
       }
     }
 
-    return Response.json({ error: "No configured AI provider returned valid code." }, { status: 502 });
+    return Response.json({ error: `Provider errors: ${errors.join(" | ")}` }, { status: 502 });
   } catch (err: any) {
     return Response.json({ error: err?.message || "Import failed" }, { status: 500 });
   }
