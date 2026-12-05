@@ -73,38 +73,64 @@ export const onRequestPost: PagesFunction<{
     const ghUser: any = await userRes.json();
     const owner = ghUser.login;
 
-    // 1. Create repo if needed
+    // 1. Ensure repo exists with initial commit
     await fetch(`${ghBase}/user/repos`, {
       method: "POST",
       headers: ghHeaders,
       body: JSON.stringify({ name: repoSlug, private: true, auto_init: true }),
     });
 
-    // 2. Push all scaffold files in parallel (completes in ~2 seconds)
-    const toBase64 = (str: string) => {
-      const bytes = new TextEncoder().encode(str);
-      let bin = "";
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
-    };
+    // Brief pause if repo was just initialized
+    let refRes = await fetch(`${ghBase}/repos/${owner}/${repoSlug}/git/ref/heads/main`, { headers: ghHeaders });
+    if (!refRes.ok) {
+      await new Promise((r) => setTimeout(r, 1500));
+      refRes = await fetch(`${ghBase}/repos/${owner}/${repoSlug}/git/ref/heads/main`, { headers: ghHeaders });
+    }
+    const refData: any = await refRes.json();
+    const latestCommitSha = refData?.object?.sha;
 
-    await Promise.all(
-      Object.entries(scaffoldFiles).map(async ([filePath, content]) => {
-        const existingRes = await fetch(`${ghBase}/repos/${owner}/${repoSlug}/contents/${filePath}`, { headers: ghHeaders });
-        const existing: any = existingRes.ok ? await existingRes.json() : null;
-        await fetch(`${ghBase}/repos/${owner}/${repoSlug}/contents/${filePath}`, {
-          method: "PUT",
-          headers: ghHeaders,
-          body: JSON.stringify({
-            message: `Deploy ${filePath} via ABKAMARA AI Builder`,
-            content: toBase64(content),
-            ...(existing?.sha ? { sha: existing.sha } : {}),
-          }),
-        });
-      })
-    );
+    const commitRes = await fetch(`${ghBase}/repos/${owner}/${repoSlug}/git/commits/${latestCommitSha}`, { headers: ghHeaders });
+    const commitData: any = await commitRes.json();
+    const baseTreeSha = commitData?.tree?.sha;
 
-    // 3. Create/link Cloudflare Pages project ($0/mo)
+    // 2. Create ONE atomic Git Tree containing all 8 files simultaneously
+    const treeRes = await fetch(`${ghBase}/repos/${owner}/${repoSlug}/git/trees`, {
+      method: "POST",
+      headers: ghHeaders,
+      body: JSON.stringify({
+        base_tree: baseTreeSha,
+        tree: Object.entries(scaffoldFiles).map(([path, content]) => ({
+          path,
+          mode: "100644",
+          type: "blob",
+          content,
+        })),
+      }),
+    });
+    const treeData: any = await treeRes.json();
+    if (!treeRes.ok) {
+      return Response.json({ error: `Git Tree failed: ${JSON.stringify(treeData).slice(0, 140)}` }, { status: 500 });
+    }
+
+    // 3. Create single atomic commit & advance main branch
+    const newCommitRes = await fetch(`${ghBase}/repos/${owner}/${repoSlug}/git/commits`, {
+      method: "POST",
+      headers: ghHeaders,
+      body: JSON.stringify({
+        message: `Deploy ${appName} via ABKAMARA AI Builder`,
+        tree: treeData.sha,
+        parents: [latestCommitSha],
+      }),
+    });
+    const newCommit: any = await newCommitRes.json();
+
+    await fetch(`${ghBase}/repos/${owner}/${repoSlug}/git/refs/heads/main`, {
+      method: "PATCH",
+      headers: ghHeaders,
+      body: JSON.stringify({ sha: newCommit.sha, force: true }),
+    });
+
+    // 4. Create/link Cloudflare Pages project ($0/mo)
     const cfRes = await fetch(cfBase, {
       method: "POST",
       headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, "Content-Type": "application/json" },
@@ -123,7 +149,7 @@ export const onRequestPost: PagesFunction<{
     return Response.json({
       success: true,
       slug: repoSlug,
-      repoUrl: ["https://", "github.com", owner, "/", repoSlug].join(""),
+      repoUrl: ["https://", "github.com/", owner, "/", repoSlug].join(""),
       pagesUrl: ["https://", repoSlug, ".pages.dev"].join(""),
       cloudflareStatus: cfData?.success ? "Live Build Triggered" : cfData?.errors?.[0]?.message || "Repo Updated",
     });
