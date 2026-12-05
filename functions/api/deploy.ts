@@ -56,8 +56,8 @@ export const onRequestPost: PagesFunction<{
       ...(body.files || {}),
     };
 
-    const ghBase = ["https://", "github.com"].join("");
-    const cfBase = ["https://", "cloudflare.com", "/client/v4/accounts/", env.CLOUDFLARE_ACCOUNT_ID, "/pages/projects"].join("");
+    const ghBase = ["https://", "api.", "github.com"].join("");
+    const cfBase = ["https://", "api.", "cloudflare.com", "/client/v4/accounts/", env.CLOUDFLARE_ACCOUNT_ID, "/pages/projects"].join("");
     const ghHeaders = {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: "application/vnd.github+json",
@@ -66,30 +66,45 @@ export const onRequestPost: PagesFunction<{
     };
 
     const userRes = await fetch(`${ghBase}/user`, { headers: ghHeaders });
+    if (!userRes.ok) {
+      const t = await userRes.text();
+      return Response.json({ error: `GitHub Auth failed (${userRes.status}): ${t.slice(0, 120)}` }, { status: 400 });
+    }
     const ghUser: any = await userRes.json();
     const owner = ghUser.login;
 
+    // 1. Create repo if needed
     await fetch(`${ghBase}/user/repos`, {
       method: "POST",
       headers: ghHeaders,
       body: JSON.stringify({ name: repoSlug, private: true, auto_init: true }),
     });
 
-    for (const [filePath, content] of Object.entries(scaffoldFiles)) {
-      const existingRes = await fetch(`${ghBase}/repos/${owner}/${repoSlug}/contents/${filePath}`, { headers: ghHeaders });
-      const existing: any = existingRes.ok ? await existingRes.json() : null;
+    // 2. Push all scaffold files in parallel (completes in ~2 seconds)
+    const toBase64 = (str: string) => {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    };
 
-      await fetch(`${ghBase}/repos/${owner}/${repoSlug}/contents/${filePath}`, {
-        method: "PUT",
-        headers: ghHeaders,
-        body: JSON.stringify({
-          message: `Deploy ${filePath} via ABKAMARA AI Builder`,
-          content: btoa(unescape(encodeURIComponent(content))),
-          ...(existing?.sha ? { sha: existing.sha } : {}),
-        }),
-      });
-    }
+    await Promise.all(
+      Object.entries(scaffoldFiles).map(async ([filePath, content]) => {
+        const existingRes = await fetch(`${ghBase}/repos/${owner}/${repoSlug}/contents/${filePath}`, { headers: ghHeaders });
+        const existing: any = existingRes.ok ? await existingRes.json() : null;
+        await fetch(`${ghBase}/repos/${owner}/${repoSlug}/contents/${filePath}`, {
+          method: "PUT",
+          headers: ghHeaders,
+          body: JSON.stringify({
+            message: `Deploy ${filePath} via ABKAMARA AI Builder`,
+            content: toBase64(content),
+            ...(existing?.sha ? { sha: existing.sha } : {}),
+          }),
+        });
+      })
+    );
 
+    // 3. Create/link Cloudflare Pages project ($0/mo)
     const cfRes = await fetch(cfBase, {
       method: "POST",
       headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, "Content-Type": "application/json" },
