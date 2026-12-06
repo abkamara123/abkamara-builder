@@ -73,14 +73,13 @@ export const onRequestPost: PagesFunction<{
     const ghUser: any = await userRes.json();
     const owner = ghUser.login;
 
-    // 1. Ensure repo exists with initial commit
+    // 1. Ensure GitHub repo exists with initial commit
     await fetch(`${ghBase}/user/repos`, {
       method: "POST",
       headers: ghHeaders,
       body: JSON.stringify({ name: repoSlug, private: true, auto_init: true }),
     });
 
-    // Brief pause if repo was just initialized
     let refRes = await fetch(`${ghBase}/repos/${owner}/${repoSlug}/git/ref/heads/main`, { headers: ghHeaders });
     if (!refRes.ok) {
       await new Promise((r) => setTimeout(r, 1500));
@@ -144,14 +143,20 @@ export const onRequestPost: PagesFunction<{
         build_config: { build_command: "npm run build", destination_dir: "dist" },
       }),
     });
-
     const cfData: any = await cfRes.json();
+
+    // 5. Explicitly trigger initial production build so *.pages.dev goes live immediately
+    await fetch(`${cfBase}/${repoSlug}/deployments`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}` },
+    });
+
     return Response.json({
       success: true,
       slug: repoSlug,
       repoUrl: ["https://", "github.com/", owner, "/", repoSlug].join(""),
       pagesUrl: ["https://", repoSlug, ".pages.dev"].join(""),
-      cloudflareStatus: cfData?.success ? "Live Build Triggered" : cfData?.errors?.[0]?.message || "Repo Updated",
+      cloudflareStatus: cfData?.success ? "Live Build Triggered" : cfData?.errors?.[0]?.message || "Repo & Build Triggered",
     });
   } catch (err: any) {
     return Response.json({ error: err?.message || "Deployment failed" }, { status: 500 });
