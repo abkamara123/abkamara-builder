@@ -1,5 +1,60 @@
 type R = { _id: string; [k: string]: any };
 
+export const MAX_BLUEPRINT_CHARS = 250_000;
+
+export type StatusTone = "ok" | "warn" | "danger" | "info" | "neutral";
+
+export function getTone(status: string): StatusTone {
+  const s = String(status || "").trim().toLowerCase();
+  if (!s || s === "—" || s === "-") return "neutral";
+  if (
+    s.includes("not verified") ||
+    s.includes("unverified") ||
+    s.includes("not connected") ||
+    s.includes("failed") ||
+    s.includes("error") ||
+    s.includes("suspended") ||
+    s.includes("past due") ||
+    s.includes("rejected") ||
+    s.includes("reconciliation") ||
+    s.includes("breach")
+  ) {
+    return "danger";
+  }
+  if (
+    s.includes("pending") ||
+    s.includes("warning") ||
+    s.includes("investigating") ||
+    s.includes("approval") ||
+    s.includes("needs") ||
+    s.includes("building") ||
+    s.includes("monitoring")
+  ) {
+    return "warn";
+  }
+  if (
+    s.includes("verified") ||
+    s.includes("operational") ||
+    s.includes("succeeded") ||
+    s.includes("active") ||
+    s.includes("healthy") ||
+    s.includes("approved") ||
+    s.includes("resolved") ||
+    s.includes("live")
+  ) {
+    return "ok";
+  }
+  return "info";
+}
+
+export function isDemoSeedPermitted(user: any): boolean {
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname;
+  const isLocal = host === "localhost" || host === "127.0.0.1" || host.endsWith(".local");
+  const flag = (import.meta as any).env?.VITE_ENABLE_DEMO_SEED === "true";
+  return (isLocal || flag) && !user?.isProductionTenant;
+}
+
 const g = <T,>(k: string, f: T): T => {
   try {
     const r = localStorage.getItem("abk_" + k);
@@ -16,18 +71,27 @@ const s = (k: string, v: any) => {
 };
 
 const devos = {
+  MAX_BLUEPRINT_CHARS,
+  getTone,
+  isDemoSeedPermitted,
   ai: {
     async generate(payload: {
       task?: "architecture" | "coding" | "ui" | "debugging" | "security" | "fast";
       preferredProvider?: "auto" | "gemini" | "claude" | "groq" | "openrouter";
       systemPrompt?: string;
       prompt: string;
+      unlimitedBlueprint?: boolean;
+      authToken?: string;
       byok?: { provider: "gemini" | "claude" | "groq" | "openrouter"; apiKey: string };
     }) {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      const token = payload.authToken || g<string>("clerk_token", "session_active");
+      if (token) headers.Authorization = `Bearer ${token}`;
+
       const res = await fetch("/api/ai", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        headers,
+        body: JSON.stringify({ requestId: `req_${Date.now()}`, ...payload }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "AI Gateway request failed");
@@ -56,6 +120,7 @@ const devos = {
     async seedIfEmpty(c: string, items: any[]) {
       const e = g<R[]>("db_" + c, []);
       if (e.length) return e;
+      if (!isDemoSeedPermitted(g("user", null))) return [];
       const d = items.map((x, i) => ({ _id: x._id || `rec_${Date.now()}_${i}`, ...x }));
       s("db_" + c, d);
       return d;
@@ -96,6 +161,24 @@ const devos = {
     },
   },
   payments: {
+    async startPrepaidTopUpCheckout(params: {
+      tenantId: string;
+      amountMicroUsd: number;
+      clientIdempotencyKey: string;
+      authToken: string;
+    }) {
+      const res = await fetch("/api/billing/create-checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${params.authToken}`,
+        },
+        body: JSON.stringify(params),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Checkout initialization failed");
+      return data as { checkoutUrl: string; sessionId: string; orderReference: string };
+    },
     async charge(p: any) {
       const e = g<R[]>("tx", []);
       const tx = {
