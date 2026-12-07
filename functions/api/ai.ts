@@ -1,36 +1,61 @@
+function sanitizeGeneratedJsx(text: string): string {
+  // Fix merged JSX tag + attribute typos like <divclassName= or <buttononClick=
+  return text.replace(
+    /<(div|span|button|input|textarea|select|form|aside|main|section|header|footer|nav|article|ul|ol|li|p|h[1-6]|a|img|label|table|thead|tbody|tr|th|td)(className|onClick|onChange|onSubmit|type|value|placeholder|href|src|id|key|style|disabled|aria-[a-z-]+)=/g,
+    "<$1 $2="
+  );
+}
+
 export const onRequestPost: PagesFunction<{
   GEMINI_API_KEY?: string;
   GROQ_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
-  CONVEX_URL?: string;
-  CONVEX_GATEWAY_SECRET?: string;
 }> = async ({ request, env }) => {
   try {
-    const authHeader = request.headers.get("Authorization") || "";
-    const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-    if (!bearerToken) {
-      return Response.json({ error: "Authentication required" }, { status: 401 });
-    }
-
     const body = (await request.json()) as {
       requestId?: string;
+      mode?: "chat" | "build";
       prompt?: string;
       systemPrompt?: string;
+      messages?: Array<{ role: "user" | "assistant" | "system"; content: string }>;
       preferredProvider?: string;
       unlimitedBlueprint?: boolean;
       byok?: { provider?: string; apiKey?: string };
     };
 
     const prompt = body.prompt?.trim() || "";
-    if (!prompt) {
-      return Response.json({ error: "Prompt is required" }, { status: 400 });
+    const hasHistory = Array.isArray(body.messages) && body.messages.length > 0;
+    if (!prompt && !hasHistory) {
+      return Response.json({ error: "Message or prompt is required" }, { status: 400 });
     }
+
+    const totalChars = prompt.length + (hasHistory ? JSON.stringify(body.messages).length : 0);
     const maxChars = body.unlimitedBlueprint ? 1_000_000 : 250_000;
-    if (prompt.length > maxChars) {
+    if (totalChars > maxChars) {
       return Response.json(
-        { error: `Blueprint prompt exceeds ${maxChars.toLocaleString()} characters. Enable Unlimited Blueprint mode for larger specifications.` },
+        { error: `Input exceeds ${maxChars.toLocaleString()} characters.` },
         { status: 413 }
       );
+    }
+
+    const defaultSystem =
+      body.mode === "build"
+        ? "You are ABKAMARA AI Builder's principal software architect. Return clean, valid, compilable TypeScript/React JSX with proper spaces between every JSX tag and attribute."
+        : "You are ABKAMARA AI Assistant, a helpful, clear, direct conversational engineering assistant for ABKAMARA AI Builder. Answer questions directly and concisely.";
+
+    const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+      { role: "system", content: body.systemPrompt || defaultSystem },
+    ];
+
+    if (hasHistory) {
+      for (const m of body.messages!) {
+        if ((m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim()) {
+          messages.push({ role: m.role, content: m.content });
+        }
+      }
+    }
+    if (prompt) {
+      messages.push({ role: "user", content: prompt });
     }
 
     const preferredProvider = body.preferredProvider || "auto";
@@ -60,29 +85,27 @@ export const onRequestPost: PagesFunction<{
         ? [...providers.filter((p) => p.name === preferredProvider), ...providers.filter((p) => p.name !== preferredProvider)]
         : providers;
 
-    let lastError = "No AI API keys configured in Cloudflare Pages Secrets.";
+    let lastError = "No AI API keys configured in Cloudflare Pages Secrets (GEMINI_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY).";
     for (const p of ordered) {
       if (!p.key) continue;
-      const messages = body.systemPrompt
-        ? [{ role: "system", content: body.systemPrompt }, { role: "user", content: prompt }]
-        : [{ role: "user", content: prompt }];
-
       const res = await fetch(p.url, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
         body: JSON.stringify({ model: p.model, messages, max_tokens: 16384 }),
       });
       if (!res.ok) {
-        lastError = `${p.name} returned ${res.status}`;
+        lastError = `${p.name} returned HTTP ${res.status}`;
         continue;
       }
       const data: any = await res.json();
-      const output = data?.choices?.[0]?.message?.content || "";
+      const rawOutput = data?.choices?.[0]?.message?.content || "";
+      const output = sanitizeGeneratedJsx(rawOutput);
       const tokensUsed = data?.usage?.total_tokens || Math.ceil(output.length / 4);
       return Response.json({
         requestId: body.requestId || `req_${crypto.randomUUID()}`,
         provider: p.name,
         model: p.model,
+        reply: output,
         output,
         tokensUsed,
         estimatedCostUsd: Number(((tokensUsed / 1_000_000) * 0.4).toFixed(5)),
@@ -90,7 +113,7 @@ export const onRequestPost: PagesFunction<{
     }
 
     return Response.json({ error: lastError }, { status: 502 });
-  } catch {
-    return Response.json({ error: "AI Gateway error" }, { status: 500 });
+  } catch (err: any) {
+    return Response.json({ error: err?.message || "AI Gateway error" }, { status: 500 });
   }
 };
