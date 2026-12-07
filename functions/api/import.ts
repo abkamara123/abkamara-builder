@@ -28,7 +28,7 @@ export const onRequestPost: PagesFunction<{
         .replace(/<[^>]+>/g, " ")
         .replace(/\s+/g, " ")
         .trim()
-        .slice(0, 60000);
+        .slice(0, 250000);
       extractedSource = `SOURCE URL: ${normalized}\nEXTRACTED CONTENT:\n${textOnly}`;
     } else if (mode === "github") {
       if (!githubRepo?.trim()) return Response.json({ error: "GitHub owner/repo is required." }, { status: 400 });
@@ -64,7 +64,7 @@ ${auditRules}
 Return ONLY valid TSX code starting with \`import React\` and ending with \`export default App;\` (no markdown fences, no commentary).
 
 IMPORTED SOURCE:
-${extractedSource.slice(0, 60000)}`;
+${extractedSource.slice(0, 250000)}`;
 
     const providers = [
       {
