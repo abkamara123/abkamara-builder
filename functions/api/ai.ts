@@ -63,7 +63,7 @@ export const onRequestPost: PagesFunction<{
       {
         name: "gemini",
         key: body.byok?.provider === "gemini" && body.byok.apiKey ? body.byok.apiKey : env.GEMINI_API_KEY,
-        url: ["https://", "googleapis.com", "/v1beta/openai/chat/completions"].join(""),
+        url: ["https://", "generativelanguage.", "googleapis.com", "/v1beta/openai/chat/completions"].join(""),
         model: "gemini-2.5-flash",
       },
       {
@@ -75,7 +75,7 @@ export const onRequestPost: PagesFunction<{
       {
         name: "groq",
         key: body.byok?.provider === "groq" && body.byok.apiKey ? body.byok.apiKey : env.GROQ_API_KEY,
-        url: ["https://", "groq.com", "/openai/v1/chat/completions"].join(""),
+        url: ["https://", "api.", "groq.com", "/openai/v1/chat/completions"].join(""),
         model: "openai/gpt-oss-120b",
       },
     ];
